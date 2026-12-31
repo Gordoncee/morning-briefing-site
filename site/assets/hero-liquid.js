@@ -1,22 +1,13 @@
 (()=>{
   'use strict';
-  let sharedTexture=null,sharedTextureUrl='';
-  function textureSource(image){
-    const url=image.currentSrc||image.src;
-    if(!url||image.naturalWidth<=960||!document.createElement)return image;
-    if(sharedTexture&&sharedTextureUrl===url)return sharedTexture;
-    const copy=document.createElement('canvas');
-    copy.width=960;copy.height=Math.round(960*image.naturalHeight/image.naturalWidth);
-    const context=copy.getContext('2d',{alpha:false});
-    if(!context)return image;
-    context.drawImage(image,0,0,copy.width,copy.height);
-    sharedTexture=copy;sharedTextureUrl=url;return copy;
-  }
+  // Leave room for several section headers on the same page, even at high zoom.
+  const maxPixels=6*1024*1024;
   function initLiquid(hero){
     const image=hero.querySelector('.hero-artwork'),canvas=hero.querySelector('.hero-liquid');
     if(!image||!canvas)return;
     const root=document.documentElement,systemMotion=matchMedia('(prefers-reduced-motion: reduce)');
     let gl,program,uniforms,parallel,shaders,ready=false,failed=false,lost=false,resizeNeeded=true;
+    let maxEdge, densityQuery, pixelRatio;
     const duration=5000;
     let frame=null,warmFrame=null,lastTick=null,lastDraw=null,playbackMs=0;
     const bootTime=performance.now();
@@ -111,7 +102,9 @@
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
-        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,textureSource(image));
+        maxEdge=Math.min(4096,gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),gl.getParameter(gl.MAX_TEXTURE_SIZE));
+        // Use the original image throughout. The CSS poster remains available if WebGL cannot upload it.
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
         if(gl.getError()!==gl.NO_ERROR)throw new Error('Liquid image unavailable');
         uniforms=Object.fromEntries(['uImage','uImageSize','uViewSize','uTime','uStrength','uFocus']
           .map(name=>[name,gl.getUniformLocation(program,name)]));
@@ -121,14 +114,24 @@
       }catch(error){fallback();return false;}
     }
     function resize(){
-      if(!resizeNeeded)return;
-      const bounds=hero.getBoundingClientRect();
-      // Deliberately avoid devicePixelRatio multiplication for a soft backdrop.
-      const scale=Math.min(1,960/Math.max(1,bounds.width),640/Math.max(1,bounds.height));
-      canvas.width=Math.max(1,Math.round(bounds.width*scale));
-      canvas.height=Math.max(1,Math.round(bounds.height*scale));
-      gl.viewport(0,0,canvas.width,canvas.height);
-      gl.uniform2f(uniforms.uViewSize,canvas.width,canvas.height);
+      const ratio=window.devicePixelRatio||1;
+      if(!resizeNeeded&&ratio===pixelRatio)return;
+      if(ratio!==pixelRatio){
+        // Moving between displays can change pixel density without a layout resize.
+        densityQuery?.removeEventListener('change',onResize);
+        pixelRatio=ratio;
+        densityQuery=matchMedia(`(resolution: ${ratio}dppx)`);
+        densityQuery.addEventListener('change',onResize);
+      }
+      const bounds=canvas.getBoundingClientRect();
+      const w=Math.max(1,bounds.width),h=Math.max(1,bounds.height);
+      const scale=Math.min(ratio,maxEdge/Math.max(w,h),Math.sqrt(maxPixels/(w*h)));
+      const width=Math.max(1,Math.round(w*scale));
+      const height=Math.max(1,Math.min(Math.round(h*scale),Math.floor(maxPixels/width)));
+      if(canvas.width!==width)canvas.width=width;
+      if(canvas.height!==height)canvas.height=height;
+      gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
+      gl.uniform2f(uniforms.uViewSize,w,h);
       gl.uniform1f(uniforms.uFocus,window.innerWidth<=760?.68:.5);
       resizeNeeded=false;
     }
@@ -201,10 +204,17 @@
     const onResize=()=>{
       resizeNeeded=true;
       // A stopped canvas still needs one redraw when its layout or GPU backing changes.
-      if(ready&&!lost&&!failed&&!reduced()&&frame===null)draw();
+      if(ready&&frame===null)sync();
     };
-    if('ResizeObserver' in window)new ResizeObserver(onResize).observe(hero);
-    else window.addEventListener('resize',onResize);
+    // Recheck on focus and window resize if the browser missed the resolution event.
+    const checkDensity=()=>{
+      if(ready&&pixelRatio!==(window.devicePixelRatio||1))onResize();
+    };
+    if('ResizeObserver' in window){
+      new ResizeObserver(onResize).observe(hero);
+      window.addEventListener('resize',checkDensity);
+    }else window.addEventListener('resize',onResize);
+    window.addEventListener('focus',checkDensity);
     document.addEventListener('visibilitychange',sync);
     systemMotion.addEventListener('change',sync);
     window.addEventListener('pagehide',()=>{stop();hero.dataset.liquid='paused';});
