@@ -191,7 +191,11 @@ html[data-motion=reduce] .hero-artwork{transform:none;will-change:auto}
 /* Global cases remain separate from the domestic regional directory. */
 .global-library{padding-block:36px 72px}.global-library .page-intro{padding:36px;max-width:none}.global-library .page-intro h1{font-size:clamp(30px,4vw,48px);margin-block:18px}.global-library .page-intro p{max-width:720px}.global-controls{display:flex;gap:24px;align-items:end;margin-block:36px;padding-bottom:26px;border-bottom:1px solid var(--line)}.global-controls label{display:grid;gap:10px;font-size:12px;color:var(--muted)}.global-search{flex:1}.global-controls input,.global-controls select{border:1px solid var(--line);border-radius:8px;padding:12px 14px;min-height:44px;background:#fff;color:var(--ink);font:inherit}.global-controls input{width:100%}.global-controls select{min-width:130px}.global-controls input:focus-visible,.global-controls select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.global-results-heading h2{font-size:23px}.global-case-entry .case-card{height:100%}.global-case-entry[hidden]{display:none}.global-home-section{padding-block:30px 46px}.global-home-grid{margin-top:26px}.global-case-grid{margin-top:24px;align-items:stretch}.global-library .data-note{margin-top:28px}
 @media(max-width:760px){.global-library{padding-block:24px 44px}.global-library .page-intro{padding:26px 22px}.global-controls{flex-wrap:wrap;gap:16px;margin-block:26px}.global-search{flex-basis:100%}.global-controls label:not(.global-search){flex:1;min-width:0}.global-controls select{min-width:0;width:100%}.global-home-section{padding-block:24px 30px}.global-results-heading{align-items:start;gap:10px;flex-direction:column}}
-@media(max-width:600px){.site-header .nav-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px}.site-header .nav-links a{text-align:center;font-size:11px;white-space:nowrap}}
+@media(max-width:600px){
+  .site-header .nav-links{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px 0}
+  .site-header .nav-links a{grid-column:span 3;text-align:center;font-size:11px;white-space:nowrap}
+  .site-header .nav-links a:nth-child(n+5){grid-column:span 4}
+}
 
 /* Dedicated directories and matching, compact homepage previews. */
 .directory-meta{display:flex;flex-wrap:wrap;gap:12px 26px;font-size:12px;color:#526174;margin-top:22px}

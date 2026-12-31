@@ -75,8 +75,11 @@ class NewsSiteTests(unittest.TestCase):
             self.assertNotIn('http://fazhi.cc/#explore', text)
             self.assertEqual(text.count('id="community-feedback"'), 1)
             self.assertIn('href="https://example.github.io/morning-briefing-site/?v=20261026-domain"', text)
-            self.assertIn('href="http://fazhi.cc/laws/"', text)
-            self.assertIn('href="http://fazhi.cc/insights/"', text)
+            nav = text.split('<nav class="nav shell"', 1)[1].split('</nav>', 1)[0]
+            skills = 'href="http://fazhi.cc/laws/topics/skills/">法律 AI 技能库</a>'
+            self.assertEqual(nav.count(skills), 1)
+            self.assertLess(nav.index('href="http://fazhi.cc/laws/"'), nav.index(skills))
+            self.assertLess(nav.index(skills), nav.index('href="http://fazhi.cc/insights/"'))
             self.assertIn('href="http://fazhi.cc/team/"', text)
             parser = Links()
             parser.feed(text)
